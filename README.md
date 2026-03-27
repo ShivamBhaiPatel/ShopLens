@@ -1,157 +1,144 @@
 # ShopLens
 
-**Cross-platform shopping dashboard and activity tracker for Indian e-commerce.**
+**A browser extension that unifies your shopping experience across Indian e-commerce platforms.**
 
-ShopLens is a browser extension that tracks your shopping activity across Amazon, Flipkart, Myntra, Croma, and other Indian stores — with your explicit consent. It gives you a unified view of your carts, spending, and price changes across every platform.
+## What is ShopLens?
 
----
+ShopLens is a privacy-first Chrome/Edge extension that tracks your shopping activity across Amazon India, Flipkart, Myntra, and other Indian stores -- with your explicit consent. It aggregates carts, tracks price drops, analyzes spending patterns, and shows cross-platform price comparisons, all from a single dashboard.
 
-## What It Does
+## Features
 
-- **Cart Aggregator** — See all your cart items across every platform in one view
-- **Price Tracking** — Get notified when prices drop on products you've viewed
-- **Spending Analytics** — Track monthly spending by platform and category
-- **Price Badge** — See "cheaper on Flipkart" while browsing Amazon
-- **Budget Alerts** — Set monthly spending limits and get warnings
-- **Activity Feed** — Chronological view of your shopping across all platforms
-
-## How It Works
-
-```
-You browse Amazon/Flipkart/Myntra normally
-    ↓
-ShopLens reads product prices from the page you're already viewing
-    ↓
-Data is stored securely in your ShopLens account
-    ↓
-Dashboard shows unified view: carts, spending, price history, alerts
-```
-
-**No bot scraping.** ShopLens reads pages you already have open — it doesn't make additional requests to any e-commerce site.
-
-## Supported Platforms
-
-| Platform | Status |
-|---|---|
-| Amazon India | Phase 1 |
-| Flipkart | Phase 1 |
-| Myntra | Phase 1 |
-| Croma | Phase 2 |
-| AJIO | Phase 2 |
-| Meesho | Phase 2 |
-| Nykaa | Phase 2 |
-| Tata CLiQ | Phase 3 |
-
-## Privacy
-
-ShopLens is built on explicit consent:
-
-- **Per-platform toggles** — enable/disable tracking for each platform individually
-- **See your data** — view exactly what was collected, when
-- **Export anytime** — download all your data as JSON/CSV
-- **Delete anytime** — full data deletion within 24 hours
-- **No selling** — your data is never sold to third parties
-- **Minimal collection** — only prices, product names, and cart items on supported e-commerce sites
-
-ShopLens does **NOT** collect: passwords, payment info, personal messages, non-e-commerce browsing, keystrokes, or form inputs.
+- **Unified Cart View** -- See all your cart items across every platform in one place
+- **Price Drop Alerts** -- Get notified when prices drop on products you have viewed
+- **Spending Analytics** -- Track monthly spending by platform and category with budget alerts
+- **Cross-Platform Price Badge** -- See "cheaper on Flipkart" while browsing Amazon
+- **Activity Feed** -- Chronological view of your shopping across all platforms
+- **Privacy Controls** -- Per-platform toggles, full data export, and one-click deletion
+- **DealDekho Integration** -- Anonymized price signals feed real-time data to DealDekho
 
 ## Architecture
 
-```
-ShopLens/
-├── extension/              Chrome/Edge extension (Manifest V3)
-│   ├── background/         Service worker (event batching, API calls)
-│   ├── content/            Platform-specific DOM extractors
-│   │   ├── platforms/      Amazon, Flipkart, Myntra extractors
-│   │   └── overlay.ts      Price badge injection
-│   ├── popup/              Extension popup (React)
-│   ├── sidepanel/          Full dashboard (React)
-│   └── options/            Privacy settings (React)
-│
-├── backend/                API + event processing
-│   ├── api/                Fastify REST API
-│   ├── workers/            BullMQ event processors
-│   ├── prisma/             Database schema
-│   └── integrations/       DealDekho price feed
-│
-├── dashboard/              Web dashboard (Next.js) — optional standalone
-│
-├── docs/
-│   ├── PRD.md              Product Requirements Document
-│   ├── PRIVACY.md          Privacy policy
-│   └── ARCHITECTURE.md     Technical deep-dive
-│
-└── config/
-    └── selectors.json      Remote selector config (hot-updatable)
-```
+ShopLens is a Turborepo monorepo with four packages:
+
+| Package | Description |
+|---|---|
+| `apps/extension` | WXT-based Chrome/Edge Manifest V3 browser extension |
+| `apps/backend` | Hono REST API with BullMQ workers for event processing |
+| `apps/dashboard` | Next.js 15 web dashboard for analytics and settings |
+| `packages/shared` | Shared TypeScript types, Zod schemas, URL normalizer, constants |
+
+Data flows from the extension (DOM extraction via JSON-LD or CSS selectors) through the backend API into PostgreSQL, with Redis-backed BullMQ for async event processing. The dashboard reads from the same database to render analytics.
 
 ## Tech Stack
 
-| Component | Technology |
+| Layer | Technology |
 |---|---|
-| Extension | TypeScript, React, Manifest V3 |
-| Content scripts | Vanilla TypeScript (minimal footprint) |
-| Backend | Node.js, Fastify, BullMQ |
-| Database | PostgreSQL (shared platform_db, shoplens schema) |
+| Extension | TypeScript, React 19, WXT (Manifest V3) |
+| Content Scripts | Vanilla TypeScript (minimal DOM footprint) |
+| Backend API | Hono, Node.js |
+| Database | PostgreSQL (standalone `shoplens_db`) |
 | Queue | Redis + BullMQ |
-| Auth | Magic link + Google OAuth |
-| Dashboard | Next.js (or integrated into DealDekho) |
+| ORM | Prisma |
+| Auth | Magic link (Resend) + Google OAuth (jose JWTs) |
+| Dashboard | Next.js 15 (App Router), Recharts |
+| Validation | Zod at every boundary |
+| Monorepo | Turborepo + pnpm workspaces |
 
-## Development Roadmap
+## Getting Started
 
-| Sprint | Timeline | Deliverables |
-|---|---|---|
-| **1** | Week 1-2 | Extension skeleton, Amazon + Flipkart extractors, popup UI |
-| **2** | Week 3-4 | Backend API, event pipeline, DB schema, auth |
-| **3** | Week 5-6 | Dashboard, price badge, alerts, Myntra + Croma, Chrome Web Store submission |
-| **4** | Week 7-8 | Launch, Edge Add-ons, bug fixes, AJIO + Meesho |
+### Prerequisites
 
-## Relationship to DealDekho
+- Node.js 22+
+- pnpm 9+
+- PostgreSQL (running locally or remote)
+- Redis (running locally or remote)
 
-ShopLens feeds anonymized price data into DealDekho's price comparison engine:
-- Every product price a ShopLens user sees becomes a real-time price signal for DealDekho
-- At 10,000 users, this generates ~50,000 price data points/day
-- Eliminates the need for fragile web scraping for covered products
-- Prices are geo-accurate (reflects user's actual city/pincode)
-
-ShopLens works as a standalone product and does not require a DealDekho account.
-
-## Revenue Model
-
-| Stream | Mechanism |
-|---|---|
-| Affiliate links | "Cheaper on Flipkart" → affiliate redirect |
-| Premium tier (Phase 2) | Advanced analytics, unlimited history — ₹99-199/month |
-| DealDekho synergy | Eliminates scraping costs, improves data freshness |
-
-## Local Development
+### Setup
 
 ```bash
-# Prerequisites: Node.js 20+, pnpm
+# Clone the repository
+git clone https://github.com/your-org/ShopLens.git
+cd ShopLens
 
 # Install dependencies
 pnpm install
 
-# Build extension
-pnpm run build:extension
+# Set up environment variables
+cp apps/backend/.env.example apps/backend/.env
+# Edit .env with your DATABASE_URL, REDIS_URL, JWT_SECRET
 
-# Load in Chrome
-# 1. Go to chrome://extensions
-# 2. Enable Developer Mode
-# 3. Click "Load unpacked"
-# 4. Select extension/dist/
+# Run database migrations
+pnpm --filter @shoplens/backend exec prisma migrate deploy
 
-# Run backend
-pnpm run dev:backend
+# Generate Prisma client
+pnpm --filter @shoplens/backend exec prisma generate
 
-# Run dashboard
-pnpm run dev:dashboard
+# Build shared package
+pnpm --filter @shoplens/shared build
+
+# Start all services in development
+pnpm dev
 ```
+
+### Load Extension in Chrome
+
+1. Go to `chrome://extensions`
+2. Enable **Developer Mode** (top right)
+3. Click **Load unpacked**
+4. Select `apps/extension/.output/chrome-mv3-dev`
+
+## Project Structure
+
+```
+ShopLens/
+├── apps/
+│   ├── backend/              Hono API + BullMQ workers
+│   │   ├── src/
+│   │   │   ├── lib/          Core utilities (db, jwt, queue, email)
+│   │   │   ├── middleware/   Auth, rate-limit, integration auth
+│   │   │   ├── prisma/       Schema and migrations
+│   │   │   ├── routes/       REST API route handlers
+│   │   │   ├── workers/      BullMQ event processors
+│   │   │   └── server.ts     Entry point
+│   │   └── package.json
+│   ├── dashboard/            Next.js 15 web dashboard
+│   │   └── package.json
+│   └── extension/            WXT Chrome/Edge extension
+│       ├── entrypoints/      Background, content, popup, sidepanel
+│       └── package.json
+├── packages/
+│   └── shared/               Types, Zod schemas, constants
+│       └── package.json
+├── turbo.json                Turborepo pipeline config
+├── tsconfig.base.json        Shared TypeScript config
+├── vitest.workspace.ts       Vitest workspace config
+├── eslint.config.js          ESLint 9 flat config
+├── .prettierrc               Prettier config
+└── package.json              Root workspace config
+```
+
+## Scripts
+
+| Command | Description |
+|---|---|
+| `pnpm dev` | Start all services in development mode |
+| `pnpm build` | Build all packages |
+| `pnpm test` | Run all tests via Vitest |
+| `pnpm lint` | Lint all packages |
+| `pnpm typecheck` | Type-check all packages |
+| `pnpm --filter @shoplens/backend dev` | Start backend only |
+| `pnpm --filter @shoplens/extension dev` | Start extension dev server |
+| `pnpm --filter @shoplens/dashboard dev` | Start dashboard on port 3001 |
+| `pnpm --filter @shoplens/shared build` | Build shared package |
 
 ## Contributing
 
-This is currently a private project under the DealDekho umbrella. See [PRD.md](docs/PRD.md) for the full product specification.
+1. Create a feature branch from `development`
+2. Follow conventions: TypeScript strict, no `any`, Zod at every boundary
+3. Use kebab-case for filenames, PascalCase for types, camelCase for functions
+4. Place tests alongside source files as `foo.test.ts`
+5. Use conventional commits (e.g., `feat:`, `fix:`, `chore:`)
 
 ## License
 
-Proprietary — DealDekho Team
+MIT

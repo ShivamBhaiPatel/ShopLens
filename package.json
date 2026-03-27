@@ -1,0 +1,26 @@
+{
+  "name": "shoplens",
+  "private": true,
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "db:migrate": "pnpm --filter @shoplens/backend exec prisma migrate dev",
+    "db:seed": "pnpm --filter @shoplens/backend exec prisma db seed",
+    "db:studio": "pnpm --filter @shoplens/backend exec prisma studio"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.21.0",
+    "eslint": "^9.21.0",
+    "prettier": "^3.5.3",
+    "turbo": "^2.4.4",
+    "typescript": "~5.7.3",
+    "typescript-eslint": "^8.24.0",
+    "vitest": "^3.0.0"
+  },
+  "packageManager": "pnpm@9.15.4"
+}

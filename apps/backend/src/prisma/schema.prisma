@@ -1,0 +1,180 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  name          String?
+  googleId      String?        @unique
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  events        UserEvent[]
+  carts         UserCart[]
+  alerts        UserAlert[]
+  budgets       UserBudget[]
+  refreshTokens RefreshToken[]
+  wishlists     Wishlist[]
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model UserEvent {
+  id            String   @id @default(cuid())
+  clientEventId String   @unique
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          String
+  platform      String
+  url           String
+  productName   String
+  price         Int
+  originalPrice Int?
+  category      String?
+  image         String?
+  inStock       Boolean?
+  pincode       String?
+  city          String?
+  capturedAt    DateTime
+  createdAt     DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([platform, capturedAt])
+}
+
+model UserCart {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform    String
+  productUrl  String
+  productName String
+  price       Int
+  image       String?
+  quantity    Int      @default(1)
+  addedAt     DateTime
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, platform, productUrl])
+}
+
+model UserAlert {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform     String
+  productUrl   String
+  productName  String
+  currentPrice Int
+  targetPrice  Int
+  triggered    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@index([triggered, platform])
+}
+
+model UserBudget {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category  String?
+  amount    Int
+  month     Int
+  year      Int
+  createdAt DateTime @default(now())
+
+  @@unique([userId, category, month, year])
+}
+
+model MagicToken {
+  id        String   @id @default(cuid())
+  email     String
+  tokenHash String   @unique
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
+
+model PriceSignal {
+  id                String   @id @default(cuid())
+  platform          String
+  platformProductId String
+  productName       String
+  price             Int
+  originalPrice     Int?
+  inStock           Boolean?
+  pincode           String?
+  capturedAt        DateTime
+  createdAt         DateTime @default(now())
+
+  @@index([platform, platformProductId])
+  @@index([capturedAt])
+}
+
+model PriceHistory {
+  id                String   @id @default(cuid())
+  platform          String
+  platformProductId String
+  productName       String
+  price             Int      // paise
+  capturedAt        DateTime
+  createdAt         DateTime @default(now())
+
+  @@index([platform, platformProductId, capturedAt])
+  @@index([capturedAt])
+}
+
+model Wishlist {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform          String
+  platformProductId String
+  productName       String
+  productUrl        String
+  image             String?
+  priceWhenAdded    Int      // paise
+  currentPrice      Int?     // updated periodically
+  category          String?
+  tags              String[] @default([])
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([userId, platform, platformProductId])
+  @@index([userId])
+}
+
+model Coupon {
+  id          String    @id @default(cuid())
+  platform    String
+  code        String
+  description String
+  discount    String    // "10% off", "₹500 off", "Free shipping"
+  minOrder    Int?      // minimum order in paise
+  maxDiscount Int?      // max discount in paise
+  category    String?
+  validFrom   DateTime?
+  validUntil  DateTime?
+  verified    Boolean   @default(false)
+  usageCount  Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([platform, validUntil])
+  @@index([platform, category])
+}

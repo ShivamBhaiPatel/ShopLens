@@ -1,0 +1,55 @@
+Short Description (132 chars max):
+Track prices across Amazon, Flipkart, Myntra & more. Compare, get alerts, save money.
+
+---
+
+Full Description:
+
+ShopLens - Your Personal Shopping Intelligence for Indian E-Commerce
+
+ShopLens automatically tracks product prices as you browse your favorite Indian online stores. Get real-time price drop alerts, compare prices across platforms, and make smarter purchase decisions -- all without leaving your browser.
+
+KEY FEATURES:
+
+- Price Tracking: Automatically captures product prices as you browse supported stores
+- Price Drop Alerts: Set a target price and get notified the moment it drops
+- Cross-Platform Comparison: See the same product's price across Amazon, Flipkart, Myntra, and more
+- Shopping Dashboard: Visual analytics of your browsing and spending patterns
+- Cart Monitoring: Track items across multiple shopping carts in one place
+- Budget Tracking: Set monthly spending budgets by category
+- Side Panel Dashboard: Quick access to your shopping insights without leaving the page
+
+SUPPORTED PLATFORMS:
+
+- Amazon India (amazon.in)
+- Flipkart
+- Myntra
+- Croma
+- AJIO
+- Meesho
+
+PRIVACY FIRST:
+
+- All tracking is opt-in with per-platform toggles (default OFF)
+- No data is collected until you explicitly enable tracking
+- No passwords, payment info, or personal data is ever accessed
+- Only product names, prices, and URLs are captured
+- You can export or delete all your data at any time
+- Full compliance with GDPR and India's IT Act
+
+HOW TO GET STARTED:
+
+1. Install ShopLens from the Chrome Web Store
+2. Click the ShopLens icon to open the onboarding flow
+3. Enable tracking for the platforms you use (each platform is toggled individually)
+4. Browse products normally -- ShopLens works in the background
+5. Set price alerts for products you want to buy at a lower price
+6. Open the side panel anytime for your shopping dashboard
+
+CONTACT & SUPPORT:
+
+- Email: support@shoplens.in
+- Website: https://shoplens.in
+- Report issues: https://github.com/shoplens/shoplens/issues
+
+Built with privacy and transparency at its core. ShopLens never sells your data.

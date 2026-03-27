@@ -1,0 +1,6 @@
+node_modules
+dist
+.next
+.output
+.wxt
+pnpm-lock.yaml
