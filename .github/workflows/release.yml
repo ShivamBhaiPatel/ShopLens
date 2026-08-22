@@ -1,0 +1,180 @@
+name: Release
+
+# Bumps the root package.json version, writes a CHANGELOG entry, tags, and
+# creates a GitHub Release. Modelled on pracharflow's release.yml — release is
+# a DECISION (manual dispatch or a `[release]` commit subject), never
+# automatic on every push.
+#
+# NOTE: this repo currently has only `master`, no `development` branch. This
+# workflow triggers on push to `main` to match the target convention; rename
+# the branch list below if the repo stays on `master`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version bump'
+        required: true
+        default: patch
+        type: choice
+        options: [patch, minor, major]
+      dry_run:
+        description: 'Compute everything, change nothing'
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Should this release?
+    runs-on: ubuntu-latest
+    outputs:
+      proceed: ${{ steps.decide.outputs.proceed }}
+      bump: ${{ steps.decide.outputs.bump }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_BUMP: ${{ inputs.bump }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          if [[ "${HEAD_MSG:-}" == *"[skip ci]"* ]]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "bump=${INPUT_BUMP}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "${HEAD_MSG:-}" == *"[release]"* ]]; then
+            if [[ "${HEAD_MSG}" == *"BREAKING CHANGE"* || "${HEAD_MSG}" =~ ^[a-z]+(\(.+\))?!: ]]; then
+              echo "bump=major" >> "$GITHUB_OUTPUT"
+            elif [[ "${HEAD_MSG}" =~ ^feat(\(.+\))?: ]]; then
+              echo "bump=minor" >> "$GITHUB_OUTPUT"
+            else
+              echo "bump=patch" >> "$GITHUB_OUTPUT"
+            fi
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "proceed=false" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Bump, changelog, tag
+    needs: gate
+    if: needs.gate.outputs.proceed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      # Re-run CI's own gates before touching a version string — see
+      # .github/workflows/ci.yml for what each covers.
+      - name: Gates
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm turbo typecheck
+          pnpm turbo lint
+          pnpm turbo test
+          pnpm turbo build
+
+      - name: Compute next version
+        id: version
+        env:
+          BUMP: ${{ needs.gate.outputs.bump }}
+        run: |
+          set -euo pipefail
+          CURRENT=$(node -p "require('./package.json').version || '0.1.0'")
+          IFS=. read -r MAJOR MINOR PATCH <<< "${CURRENT%%-*}"
+          case "$BUMP" in
+            major) MAJOR=$((MAJOR+1)); MINOR=0; PATCH=0 ;;
+            minor) MINOR=$((MINOR+1)); PATCH=0 ;;
+            patch) PATCH=$((PATCH+1)) ;;
+          esac
+          NEXT="${MAJOR}.${MINOR}.${PATCH}"
+          if git rev-parse -q --verify "refs/tags/v${NEXT}" >/dev/null; then
+            echo "::error::Tag v${NEXT} already exists." >&2; exit 1
+          fi
+          echo "next=$NEXT" >> "$GITHUB_OUTPUT"
+
+      - name: Write version and changelog entry
+        env:
+          NEXT: ${{ steps.version.outputs.next }}
+        run: |
+          set -euo pipefail
+          node -e "
+            const fs = require('fs');
+            const j = JSON.parse(fs.readFileSync('package.json','utf8'));
+            j.version = process.env.NEXT;
+            fs.writeFileSync('package.json', JSON.stringify(j, null, 2) + '\n');
+          "
+          PREV_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          RANGE=${PREV_TAG:+${PREV_TAG}..HEAD}
+          DATE=$(date -u +%Y-%m-%d)
+          {
+            echo "## [v${NEXT}] — ${DATE}"
+            echo ""
+            echo "Changes since ${PREV_TAG:-the beginning}."
+            echo ""
+            git log ${RANGE:-} --no-merges --pretty=format:'- %s' | grep -v '^- chore: release v' || true
+            echo ""
+          } > /tmp/entry.md
+          if grep -qn '^## \[' CHANGELOG.md; then
+            LINE=$(grep -n '^## \[' CHANGELOG.md | head -1 | cut -d: -f1)
+            head -n $((LINE-1)) CHANGELOG.md > /tmp/new.md
+            cat /tmp/entry.md >> /tmp/new.md
+            tail -n +${LINE} CHANGELOG.md >> /tmp/new.md
+          else
+            cat CHANGELOG.md /tmp/entry.md > /tmp/new.md
+          fi
+          mv /tmp/new.md CHANGELOG.md
+
+      - name: Dry run summary
+        if: inputs.dry_run
+        run: |
+          echo "### Dry run — nothing was committed" >> "$GITHUB_STEP_SUMMARY"
+          sed -n '1,60p' CHANGELOG.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit, tag and push
+        if: ${{ !inputs.dry_run }}
+        env:
+          NEXT: ${{ steps.version.outputs.next }}
+        run: |
+          set -euo pipefail
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add package.json CHANGELOG.md
+          git commit -m "chore: release v${NEXT} [skip ci]"
+          git tag -a "v${NEXT}" -m "v${NEXT}"
+          git push origin "HEAD:${{ github.ref_name }}"
+          git push origin "refs/tags/v${NEXT}"
+
+      - name: Create GitHub Release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXT: ${{ steps.version.outputs.next }}
+        run: gh release create "v${NEXT}" --title "v${NEXT}" --notes-file /tmp/entry.md --verify-tag
